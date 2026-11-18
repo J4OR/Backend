@@ -4,13 +4,7 @@ const PORT = process.env.PORT || 3000;
 app.set("json spaces", 2);
 
 app.use(express.json());
-
-let productos = [
-  { id: 1, nombre: "Teclado", precio: 80000, stock: 10 },
-  { id: 2, nombre: "Mouse", precio: 35000, stock: 25 }
-];
-
-let siguienteId = 3;
+import { db } from "./db.js";
 
 function validarCamposCompletos(body) {
   if (!body || typeof body !== 'object') {
@@ -41,106 +35,110 @@ app.get('/productos', (req, res) => {
   res.status(200).json(productos);
 });
 
-app.get('/productos/:id', (req, res) => {
-  const id = Number(req.params.id);
-  const producto = productos.find((p) => p.id === id);
+app.get('/productos/:id', async (req, res) => {
+  try {
+    const [filas] = await db.query((
+      "SELECT * FROM productos WHERE id = ?"), [req.params.id]);
 
-  if (!producto) {
-    return res.status(404).json({ error: 'No existe' });
-  }
-
-  return res.status(200).json(producto);
-});
-
-app.post('/productos', (req, res) => {
-  const error = validarCamposCompletos(req.body);
-
-  if (error) {
-    return res.status(400).json({ error });
-  }
-
-  const nuevo = {
-    id: siguienteId++,
-    nombre: req.body.nombre,
-    precio: Number(req.body.precio),
-    stock: Number(req.body.stock)
-  };
-
-  productos.push(nuevo);
-  return res.status(201).json(nuevo);
-});
-
-app.put('/productos/:id', (req, res) => {
-  const id = Number(req.params.id);
-  const index = productos.findIndex((p) => p.id === id);
-
-  if (index === -1) {
-    return res.status(404).json({ error: 'No existe' });
-  }
-
-  const error = validarCamposCompletos(req.body);
-  if (error) {
-    return res.status(400).json({ error });
-  }
-
-  productos[index] = {
-    id,
-    nombre: req.body.nombre,
-    precio: Number(req.body.precio),
-    stock: Number(req.body.stock)
-  };
-
-  return res.status(200).json(productos[index]);
-});
-
-app.patch('/productos/:id', (req, res) => {
-  const id = Number(req.params.id);
-  const index = productos.findIndex((p) => p.id === id);
-
-  if (index === -1) {
-    return res.status(404).json({ error: 'No existe' });
-  }
-
-  const productoActual = productos[index];
-  const camposActualizados = { ...productoActual };
-
-  if (req.body.nombre !== undefined) {
-    if (typeof req.body.nombre !== 'string' || req.body.nombre.trim() === '') {
-      return res.status(400).json({ error: 'Faltan datos' });
+    if(filas.length === 0){
+      return res.status(404).json({ error: 'No existe' });
     }
-    camposActualizados.nombre = req.body.nombre;
+    return res.status(200).json(filas[0]);
+  }catch (error){
+    res.status(500).json({ error: 'Error al obtener el producto' });
   }
-
-  if (req.body.precio !== undefined) {
-    const precio = Number(req.body.precio);
-    if (Number.isNaN(precio) || precio < 0) {
-      return res.status(400).json({ error: 'Precio y stock deben ser mayores o iguales a 0' });
-    }
-    camposActualizados.precio = precio;
-  }
-
-  if (req.body.stock !== undefined) {
-    const stock = Number(req.body.stock);
-    if (Number.isNaN(stock) || stock < 0) {
-      return res.status(400).json({ error: 'Precio y stock deben ser mayores o iguales a 0' });
-    }
-    camposActualizados.stock = stock;
-  }
-
-  productos[index] = camposActualizados;
-  return res.status(200).json(productos[index]);
 });
 
-app.delete('/productos/:id', (req, res) => {
-  const id = Number(req.params.id);
-  const index = productos.findIndex((p) => p.id === id);
+app.post('/productos', async (req, res) => {
+ try {
+    const error = validarCamposCompletos(req.body);
 
-  if (index === -1) {
-    return res.status(404).json({ error: 'No existe' });
+    if (error) {
+      return res.status(400).json({ error });
+    }
+
+    const [resultado] = await db.query(
+    "INSERT INTO productos (nombre, precio, stock) VALUES (?, ?, ?)",
+    [req.body.nombre, req.body.precio, req.body.stock]);
+
+    return res.status(201).json({ 
+      id: resultado.insertId, nombre: req.body.nombre, precio: Number(req.body.precio), stock: Number(req.body.stock) 
+    });
+
+  } catch (error) {
+    return res.status(500).json({ error: 'Error al crear el producto' });
+  }
+});
+
+app.put('/productos/:id', async (req, res) => {
+  try {
+    const error = validarCamposCompletos(req.body);
+    if (error) {
+      return res.status(400).json({ error });
+    }
+
+    const {nombre, precio, stock} = req.body;
+
+    const[resultado] = await db.query(
+    "UPDATE productos SET nombre = ?, precio = ?, stock = ? WHERE id = ?",
+    [nombre, precio, stock, req.params.id]);
+
+    if (resultado.affectedRows === 0) {
+      return res.status(404).json({ error: 'No existe' });
+    }
+
+    const[filas] = await db.query(
+    "SELECT * FROM productos WHERE id = ?", [req.params.id]);
+
+    return res.status(200).json(filas[0]);
+  } catch (error) {
+    return res.status(500).json({ error: 'Error al actualizar el producto' });
+  }
+});
+
+app.patch('/productos/:id', async (req, res) => {
+  try {
+    const error = validarCamposCompletos(req.body);
+    if (error) {
+      return res.status(400).json({ error });
+    }
+
+    const {nombre, precio, stock} = req.body;
+    const [resultado] = await db.query(
+      `UPDATE productos SET nombre = COALESCE(?, nombre), precio = COALESCE(?, precio), stock = COALESCE(?, stock)
+      WHERE id = ?`, [nombre ?? null, precio ?? null, stock ?? null, req.params.id]);
+    
+    if (resultado.affectedRows === 0) {
+      return res.status(404).json({error: "Producto no encontrado"});
+    }
+
+    const [filas] = await db.query("SELECT * FROM productos WHERE id = ?",[req.params.id]);
+
+    return res.status(200).json(filas[0]);
+    
+  } catch (error) {
+     return res.status(500).json({ error: "Error al actualizar producto"});
+  }
+})
+  
+app.delete('/productos/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return res.status(400).json({ error: "ID no válido"});
+  }
+  const [resultado] = await db.query("DELETE FROM productos WHERE id = ?",[id]);
+
+  if (resultado.affectedRows === 0) {
+    return res.status(404).json({error: "Producto no encontrado"});
   }
 
-  productos.splice(index, 1);
-  return res.status(204).send();
+  return res.status(200).json({mensaje: "Producto eliminado correctamente", id: id});
+
+  }catch (error) {
+    return res.status(500).json({ error: 'Error al eliminar el producto' });
+  }
 });
 
 app.listen(PORT, () => {
