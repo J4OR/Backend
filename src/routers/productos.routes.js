@@ -1,41 +1,23 @@
 import express from "express";
+import { db } from "../db.js";
+import "dotenv/config";
+import { verificarToken, soloAdmin } from "../middlewares/middlewares.js";
+import { validarCamposCompletos } from "../Validaciones.js";
+
 const app = express();
-const PORT = process.env.PORT || 3000;
-app.set("json spaces", 2);
+const router = express.Router();
 
-app.use(express.json());
-import { db } from "./db.js";
 
-function validarCamposCompletos(body) {
-  if (!body || typeof body !== 'object') {
-    return 'Faltan datos';
+router.get('/',verificarToken, async  (req, res) => {
+  try{
+    const [filas] = await db.query("SELECT * FROM productos");
+    return res.status(200).json(filas);
+  }catch(error){
+    return res.status(500).json({ error: 'Error al obtener los productos' });
   }
-
-  const { nombre, precio, stock } = body;
-
-  if (nombre === undefined || precio === undefined || stock === undefined) {
-    return 'Faltan datos';
-  }
-
-  if (typeof nombre !== 'string' || nombre.trim() === '') {
-    return 'Faltan datos';
-  }
-
-  const precioNum = Number(precio);
-  const stockNum = Number(stock);
-
-  if (Number.isNaN(precioNum) || Number.isNaN(stockNum) || precioNum < 0 || stockNum < 0) {
-    return 'Precio y stock deben ser mayores o iguales a 0';
-  }
-
-  return null;
-}
-
-app.get('/productos', (req, res) => {
-  res.status(200).json(productos);
 });
 
-app.get('/productos/:id', async (req, res) => {
+router.get('/:id', verificarToken, async (req, res) => {
   try {
     const [filas] = await db.query((
       "SELECT * FROM productos WHERE id = ?"), [req.params.id]);
@@ -45,11 +27,11 @@ app.get('/productos/:id', async (req, res) => {
     }
     return res.status(200).json(filas[0]);
   }catch (error){
-    res.status(500).json({ error: 'Error al obtener el producto' });
+    return res.status(500).json({ error: 'Error al obtener el producto' });
   }
 });
 
-app.post('/productos', async (req, res) => {
+router.post('/', verificarToken, async (req, res) => {
  try {
     const error = validarCamposCompletos(req.body);
 
@@ -70,7 +52,7 @@ app.post('/productos', async (req, res) => {
   }
 });
 
-app.put('/productos/:id', async (req, res) => {
+router.put('/:id', verificarToken, async (req, res) => {
   try {
     const error = validarCamposCompletos(req.body);
     if (error) {
@@ -96,7 +78,7 @@ app.put('/productos/:id', async (req, res) => {
   }
 });
 
-app.patch('/productos/:id', async (req, res) => {
+router.patch('/:id', verificarToken, async (req, res) => {
   try {
     const error = validarCamposCompletos(req.body);
     if (error) {
@@ -121,7 +103,7 @@ app.patch('/productos/:id', async (req, res) => {
   }
 })
   
-app.delete('/productos/:id', async (req, res) => {
+router.delete('/:id', verificarToken,soloAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
 
@@ -134,13 +116,11 @@ app.delete('/productos/:id', async (req, res) => {
     return res.status(404).json({error: "Producto no encontrado"});
   }
 
-  return res.status(200).json({mensaje: "Producto eliminado correctamente", id: id});
+  return res.status(204).json();
 
   }catch (error) {
     return res.status(500).json({ error: 'Error al eliminar el producto' });
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`servidor: http://localhost:${PORT}`);
-});
+export default router;
