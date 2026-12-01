@@ -1,0 +1,36 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model categorias {
+  id          Int         @id @default(autoincrement())
+  nombre      String      @unique(map: "nombre") @db.VarChar(100)
+  descripcion String?     @db.VarChar(255)
+  productos   productos[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model productos {
+  id           Int        @id @default(autoincrement())
+  nombre       String     @db.VarChar(100)
+  descripcion  String?    @db.Text
+  precio       Decimal    @db.Decimal(10, 2)
+  stock        Int
+  foto         String?    @db.VarChar(255)
+  categoria_id Int
+  categorias   categorias @relation(fields: [categoria_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "productos_ibfk_1")
+
+  @@index([categoria_id], map: "categoria_id")
+}
+
+model usuarios {
+  id       Int    @id @default(autoincrement())
+  email    String @unique(map: "email") @db.VarChar(100)
+  password String @db.VarChar(100)
+  rol      String @default("usuario") @db.VarChar(20)
+}

@@ -42,11 +42,16 @@
             "key": "Content-Type",
             "value": "application/json",
             "type": "text"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
           }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"nombre\": \"Monitor\",\n  \"precio\": 300,\n  \"stock\": 12\n}"
+          "raw": "{\n  \"nombre\": \"Pistacho\",\n  \"descripcion\": \"Galleta hecha de pistacho\",\n  \"precio\": 4000,\n  \"stock\": 10,\n  \"foto\": \"image.jpg\",\n  \"categoria_id\": 1\n}"
         },
         "url": {
           "raw": "http://localhost:3000/productos",
